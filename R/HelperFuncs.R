@@ -252,6 +252,11 @@ MissingStatsDesign <- function(Data, RRCateg, NumCond, NumReps) {
         tData <- Data[, Reps == RRCateg[2, vs], drop=FALSE]
         trefData <- Data[, Reps == RRCateg[1, vs], drop=FALSE]
         tCompDat <- cbind(tData, trefData)
+        observed <- rowSums(!is.na(tCompDat)) > 0L
+        if (!any(observed)) {
+            setTxtProgressBar(pb, vs)
+            next
+        }
         qs <- quantile(tCompDat, probs = seq(0, 1, 0.01), na.rm = TRUE)
         
         pvals <- vapply(qs, function(q) {
@@ -266,9 +271,8 @@ MissingStatsDesign <- function(Data, RRCateg, NumCond, NumReps) {
         }, numeric(nrow(tData)))
         
         
-        pNAvalues[, vs] <- rowMins(pvals) * (NumReps + 1)
-        qNAvalues[, vs] <- calculate_qvalues(pNAvalues[, vs], "Miss_test")
-        # qNAvalues[, vs] <- p.adjust(pNAvalues[, vs], method = "BH")
+        pNAvalues[observed, vs] <- rowMins(pvals)[observed] * (NumReps + 1)
+        qNAvalues[observed, vs] <- calculate_qvalues(pNAvalues[observed, vs], "Miss_test")
         setTxtProgressBar(pb, vs)
     }
     close(pb)
@@ -320,6 +324,10 @@ MissingStats <- function(Data, NumCond, NumReps) {
         tData <- Data[, Reps == vs, drop=FALSE]
         trefData <- Data[, Reps == 1, drop=FALSE]
         tCompDat <- cbind(tData, trefData)
+        observed <- rowSums(!is.na(tCompDat)) > 0L
+        if (!any(observed)) {
+            next
+        }
         qs <- quantile(tCompDat, probs = seq(0, 1, 0.01), na.rm = TRUE)
         
         pvals <- vapply(qs, function(q) {
@@ -332,9 +340,8 @@ MissingStats <- function(Data, NumCond, NumReps) {
             pvals_q <- NAPDistr[abs(statis) + 1]
             return(pvals_q)
         }, numeric(nrow(tCompDat)))
-        pNAvalues[, vs - 1] <- rowMins(pvals) * (NumReps + 1)
-        qNAvalues[, vs - 1] <- calculate_qvalues(pNAvalues[, vs - 1], "Miss_test")
-        # qNAvalues[, vs - 1] <- p.adjust(pNAvalues[, vs - 1], method = "BH")
+        pNAvalues[observed, vs - 1] <- rowMins(pvals)[observed] * (NumReps + 1)
+        qNAvalues[observed, vs - 1] <- calculate_qvalues(pNAvalues[observed, vs - 1], "Miss_test")
     }
     
     pNAvalues[pNAvalues > 1] <- 1
@@ -536,11 +543,13 @@ UnifyQvals <- function(Qvalue, NumComps, NumTests) {
     )
     rownames(UnifiedQvalue) <- rownames(Qvalue)
     for (i in seq_len(NumComps)) {
-        UnifiedQvalue[, i] <-
-            colMins(apply(
-                Qvalue[, seq(i, ncol(Qvalue), NumComps)], 1,
-                p.adjust, "hommel"
-            ), na.rm = TRUE)
+        comparison <- Qvalue[, seq(i, ncol(Qvalue), NumComps), drop = FALSE]
+        UnifiedQvalue[, i] <- apply(comparison, 1, function(qvalues) {
+            if (all(is.na(qvalues))) {
+                return(NA_real_)
+            }
+            min(p.adjust(qvalues, "hommel"), na.rm = TRUE)
+        })
     }
     UnifiedQvalue
 }

@@ -130,8 +130,7 @@ PolySTest_paired <- function(fulldata,
         rank_products = function(tMAData) {
             RPMAUp_pvalues <- RPStats(tMAData, NumReps)
             RPMADown_pvalues <- RPStats(-tMAData, NumReps)
-            ttt <- rowMins(cbind(RPMAUp_pvalues, RPMADown_pvalues), 
-                           na.rm = TRUE) * 2
+            ttt <- pmin(RPMAUp_pvalues, RPMADown_pvalues, na.rm = TRUE) * 2
             ttt[ttt > 1] <- 1
             tqs <- rep(NA, length(ttt))
             tqs[!is.na(ttt)] <- p.adjust(na.omit(ttt), method = "BH")

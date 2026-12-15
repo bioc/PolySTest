@@ -354,8 +354,7 @@ rp_unpaired <- function(tData, trefData) {
     parallel::clusterExport(
         cl = cl,
         varlist = c(
-            "NumReps", "tData", "trefData",
-            "RPStats", "rowMins"
+            "NumReps", "tData", "trefData", "RPStats"
         ), envir = environment()
     )
     RPparOut <- parallel::parLapply(cl, seq_len(NumRPPairs), function(x) {
@@ -364,8 +363,7 @@ rp_unpaired <- function(tData, trefData) {
         # Up & down
         RPMAUp_pvalues <- RPStats(tRPMAData, NumReps)
         RPMADown_pvalues <- RPStats(-tRPMAData, NumReps)
-        ttt <- matrixStats::rowMins(cbind(RPMAUp_pvalues, RPMADown_pvalues), 
-                                    na.rm = TRUE) * 2
+        ttt <- pmin(RPMAUp_pvalues, RPMADown_pvalues, na.rm = TRUE) * 2
         ttt[ttt > 1] <- 1
         names(ttt) <- names(RPMAUp_pvalues)
         return(ttt)
@@ -380,6 +378,7 @@ rp_unpaired <- function(tData, trefData) {
 
     tpRPvalues[!is.finite(tpRPvalues)] <- NA
     pRPvalues <- rowMeans(tpRPvalues, na.rm = TRUE)
+    pRPvalues[is.nan(pRPvalues)] <- NA_real_
     qRPvalues <- rep(NA, length(pRPvalues))
     names(qRPvalues) <- names(pRPvalues)
     tqs <- calculate_qvalues(na.omit(pRPvalues), "rank_products")
